@@ -1195,6 +1195,16 @@ function touchAct() { // 키나 화면을 누르면 '아직 여기 있어요'를
 addEventListener('keydown', touchAct); addEventListener('pointerdown', touchAct);
 function loadSt() { try { return JSON.parse(store.get('arca.st') || 'null'); } catch (e) { return null; } }
 function loadQ() { try { return JSON.parse(store.get('arca.q') || 'null'); } catch (e) { return null; } }
+function showNews() { // 업데이트 뒤 처음 들어왔을 때 한 번만 짧은 소식을 보여 줌. 처음 시작한 사람에게는 안 보여 줌
+  const N = ARCA.NEWS, seen = Number(store.get('arca.news')) || 0;
+  store.set('arca.news', String(N.id));
+  if (seen >= N.id || (!seen && (Number(store.get('arca.lv')) || 1) <= 1)) return; // 레벨은 아직 서버에서 안 왔을 수 있어 저장된 값으로 봄
+  $('newsTitle').textContent = N.title;
+  const ul = $('newsList'); ul.textContent = '';
+  for (const t of N.lines) ul.appendChild(el('li', '', t));
+  $('news').hidden = false;
+  $('newsOk').onclick = () => { $('news').hidden = true; };
+}
 function loadAcct() { try { const a = JSON.parse(store.get('arca.acc') || 'null'); return a && a.id && a.tok ? a : null; } catch (e) { return null; } }
 // 계정에 담긴 캐릭터를 이 브라우저에 옮겨 적음 / 이 브라우저에 남은 캐릭터를 지움 (계정이 다른 기기로 넘어갔거나 로그아웃했을 때)
 function writeSave(sv) {
@@ -1255,6 +1265,7 @@ const handlers = {
       addLog(document.body.classList.contains('touch') ? '포근언덕에 도착했어요! 💬 버튼을 눌러 인사해 보세요' : '포근언덕에 도착했어요! Enter 키를 눌러 인사해 보세요');
       addLog(document.body.classList.contains('touch') ? '광장 밖 풀밭에 슬라임이 살아요. 🗡️ 공격 버튼으로 싸워 보세요!' : '광장 밖 풀밭에 슬라임이 살아요. 클릭하거나 F 키로 공격해 보세요!');
       toast('🌿 포근언덕에 도착!');
+      showNews();
     } else addLog('다시 연결됐어요');
     joined = true;
   },
