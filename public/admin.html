@@ -77,6 +77,9 @@
       <input id="mkId" placeholder="새 아이디" autocomplete="off" style="width:140px"> <input id="mkPw" placeholder="비밀번호 (4자 이상)" autocomplete="off" style="width:160px">
       <input id="mkName" placeholder="캐릭터 이름" autocomplete="off" style="width:120px"> <input id="mkLv" type="number" min="1" max="70" placeholder="레벨" style="width:70px"> <input id="mkGold" type="number" min="0" max="999999" placeholder="골드" style="width:100px"> <button id="mkGo">계정 만들기</button></div>
     <div id="acctMsg" class="sub"></div>
+    <div><b>계정 목록</b> <small class="sub">아이디를 잊은 학생은 캐릭터 이름으로 찾아요. 보기만 하고 아무것도 바꾸지 않아요. 비밀번호는 여기서도 볼 수 없어요.</small><br>
+      <button id="listGo">계정 목록 보기</button> <span id="listNote" class="sub"></span></div>
+    <div class="wrap" style="margin:0"><table id="accts"></table></div>
   </div>
 </main>
 
@@ -99,6 +102,23 @@
       $('acctMsg').textContent = (r.ok ? '✅ ' : '⚠️ ') + (r.text || (r.ok ? '됐어요' : '잘 안 됐어요'));
     } catch (e) { $('acctMsg').textContent = '⚠️ 서버에 연결하지 못했어요'; }
   }
+  $('listGo').onclick = async () => {
+    $('listNote').textContent = '불러오는 중…';
+    let r;
+    try { r = await (await fetch('/api/acct', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-admin-key': encodeURIComponent(key) }, body: JSON.stringify({ op: 'adminlist' }) })).json(); }
+    catch (e) { $('listNote').textContent = '⚠️ 서버에 연결하지 못했어요'; return; }
+    if (!r.ok) { $('listNote').textContent = '⚠️ ' + (r.text || '잘 안 됐어요'); return; }
+    const t = $('accts'); t.textContent = '';
+    const head = el('tr'); for (const h of ['아이디', '캐릭터 이름', '레벨', '골드', '마지막 저장', '']) head.appendChild(el('th', '', h)); t.appendChild(head);
+    r.list.sort((a, b) => b.updated - a.updated);
+    for (const a of r.list) {
+      const tr = el('tr');
+      tr.append(el('td', '', a.id + (a.online ? ' 🟢' : '')), el('td', '', a.name), el('td', '', 'Lv' + a.lv), el('td', '', num(a.gold) + 'G'), el('td', '', a.updated ? clock(a.updated) : '-'));
+      const td = el('td'), b = el('button', '', '비밀번호 바꾸기'); b.onclick = () => { $('pwId').value = a.id; $('pwNew').focus(); }; td.appendChild(b); tr.appendChild(td);
+      t.appendChild(tr);
+    }
+    $('listNote').textContent = `계정 ${r.list.length}개 · 🟢 는 지금 접속 중`;
+  };
   $('pwGo').onclick = () => acctOp({ op: 'adminpw', id: $('pwId').value.trim(), pw: $('pwNew').value });
   $('mkGo').onclick = () => acctOp({ op: 'adminmake', id: $('mkId').value.trim(), pw: $('mkPw').value, name: $('mkName').value.trim(), lv: Number($('mkLv').value) || 1, gold: Number($('mkGold').value) || 0 });
 

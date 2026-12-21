@@ -163,7 +163,7 @@ async function acctSave(a) { // 실패하면 dirty 로 남겨서 다음 저장 �
       if (r.status !== 200 && r.status !== 201) throw new Error(`계정 저장 ${r.status} ${r.json.message || ''}`);
       a.sha = r.json.content.sha;
     }
-    a.error = '';
+    a.error = ''; a.updated = Date.now();
   } catch (e) { a.dirty = true; a.error = String(e.message || e).slice(0, 200); console.log('계정 저장 실패:', a.key, a.error); }
   a.busy = false;
 }
@@ -205,6 +205,25 @@ async function acctApi(req, res) {
   try { m = await readBody(req, 60000); } catch (e) { return out(400, { ok: false, text: '보낸 내용을 읽지 못했어요' }); }
   const id = cleanText(m.id, 12), key = acctKey(id), pw = String(m.pw || '');
   try {
+    if (m.op === 'adminlist') { // 선생님용 계정 목록: 읽기만 함 (아이디를 잊은 학생을 찾아 주려고). 비밀번호는 어디에도 내보내지 않음
+      if (!adminKeyOk(req)) return out(401, { ok: false, text: '열쇠가 맞지 않아요' });
+      let keys = [];
+      if (ACCT_DIR) { try { keys = fs.readdirSync(ACCT_DIR).filter((f) => f.endsWith('.json')).map((f) => Buffer.from(f.slice(0, -5), 'hex').toString('utf8')); } catch (e) { keys = []; } }
+      else {
+        const r = await ghFile('accounts', 'GET');
+        if (r.status === 200 && Array.isArray(r.json)) keys = r.json.filter((f) => /^[0-9a-f]+\.json$/.test(f.name)).map((f) => Buffer.from(f.name.slice(0, -5), 'hex').toString('utf8'));
+        else if (r.status !== 404) return out(200, { ok: false, text: `목록을 불러오지 못했어요 (${r.status})` });
+      }
+      for (const k of accts.keys()) if (!keys.includes(k)) keys.push(k);
+      const online = new Set(); for (const c of channels.values()) for (const p of c.players.values()) if (p.acct) online.add(p.acct);
+      const list = [];
+      for (let i = 0; i < keys.length; i += 8) { // 한 번에 8개씩만 불러옴
+        await Promise.all(keys.slice(i, i + 8).map(async (k) => {
+          try { const a = await acctLoad(k); if (a) list.push({ id: a.id, name: a.save.name || '', lv: a.save.lv, gold: a.save.inv.gold, updated: a.updated || a.created || 0, online: online.has(k) }); } catch (e) { list.push({ id: k, name: '(불러오지 못함)', lv: 0, gold: 0, updated: 0, online: false }); }
+        }));
+      }
+      return out(200, { ok: true, list });
+    }
     if (m.op === 'adminpw') { // 선생님이 비밀번호를 새로 정해 줌 (그 계정으로 접속 중인 기기는 내보냄)
       if (!adminKeyOk(req)) return out(401, { ok: false, text: '열쇠가 맞지 않아요' });
       const a = await acctLoad(key);

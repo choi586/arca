@@ -706,7 +706,7 @@ const XP_HARD_LV = 20, XP_HARD_STEP = 0.08;
 const needXp = (lv) => Math.round((10 * lv * lv + 10) * (lv >= XP_HARD_LV ? 1 + (lv - XP_HARD_LV + 1) * XP_HARD_STEP : 1));
 const statsFor = (lv) => ({ maxHp: 80 + (lv - 1) * 15, atk: 10 + (lv - 1) * 3 });
 
-const VERSION = 41; // 화면과 서버의 버전이 다르면 '새로고침' 안내를 띄움. 배포할 때마다 올림
+const VERSION = 42; // 화면과 서버의 버전이 다르면 '새로고침' 안내를 띄움. 배포할 때마다 올림
 // 업데이트 안내: 내용이 바뀐 뒤 처음 들어온 사람에게 한 번만 보여 주는 짧은 소식.
 // 새 내용을 넣을 때마다 id 를 올리고 lines 를 바꿈 (고친 것만 있는 배포는 그대로 둠).
 // 다 알려 주지 않고 궁금하게만: 두세 줄, 한 줄은 짧게. 자세한 것은 공략집에 적음
