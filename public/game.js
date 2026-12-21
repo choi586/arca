@@ -536,16 +536,22 @@ function setWeapon(av, w) {
     const guard = mesh(new THREE.BoxGeometry(0.34, 0.07, 0.07), '#c9a227', { metalness: 0.5, roughness: 0.4 }); guard.position.z = 0.22;
     const blade = mesh(new THREE.BoxGeometry(0.1, 0.035, 0.95), '#e9ecef', { metalness: 0.7, roughness: 0.25 }); blade.position.z = 0.72;
     R_.add(grip, guard, blade);
-  } else if (w === 'bow') {
-    const bow = new THREE.Group(), inner = new THREE.Group();
-    const arc = mesh(new THREE.TorusGeometry(0.55, 0.045, 5, 14, Math.PI), '#8b5a2b');
-    const str = mesh(new THREE.CylinderGeometry(0.008, 0.008, 1.1, 4), '#f1f3f5', null, false); str.rotation.z = Math.PI / 2;
+  } else if (w === 'bow' || w === 'starbow') {
+    const bow = new THREE.Group(), inner = new THREE.Group(), sb = w === 'starbow'; // 별빛 활: 남빛 활대에 빛나는 시위와 별 장식
+    const arc = mesh(new THREE.TorusGeometry(sb ? 0.62 : 0.55, 0.045, 5, 14, Math.PI), sb ? '#364fc7' : '#8b5a2b', sb ? { emissive: '#4263eb', emissiveIntensity: 0.5 } : null);
+    if (sb) for (const a of [0.25, Math.PI / 2, Math.PI - 0.25]) { const st = mesh(new THREE.OctahedronGeometry(0.08, 0), '#fff3bf', { emissive: '#ffd43b', emissiveIntensity: 1.4 }, false); st.position.set(Math.cos(a) * 0.62, Math.sin(a) * 0.62, 0); inner.add(st); }
+    const str = mesh(new THREE.CylinderGeometry(0.008, 0.008, sb ? 1.24 : 1.1, 4), sb ? '#a5d8ff' : '#f1f3f5', sb ? { emissive: '#74c0fc', emissiveIntensity: 1.2 } : null, false); str.rotation.z = Math.PI / 2;
     inner.add(arc, str); inner.rotation.z = Math.PI / 2;
     bow.add(inner); bow.rotation.y = Math.PI / 2; bow.position.z = -0.5;
     R_.add(bow);
     const quiver = mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.6, 7), '#7a4b2a'); quiver.position.set(0.25, 1.1, -0.5); quiver.rotation.z = -0.4;
     av.userData.body.add(quiver); u.extra && av.userData.body.remove(u.extra); u.extra = quiver;
     return;
+  } else if (w === 'moonstaff') { // 달의 지팡이: 은빛 자루 끝에 초승달과 달빛 구슬
+    const pole = mesh(new THREE.CylinderGeometry(0.045, 0.055, 1.8, 6), '#ced4da', { emissive: '#868e96', emissiveIntensity: 0.3 }); pole.position.y = 0.25;
+    const moon = mesh(new THREE.TorusGeometry(0.24, 0.05, 5, 14, Math.PI * 1.35), '#e5dbff', { emissive: '#b197fc', emissiveIntensity: 1.2 }, false); moon.position.y = 1.36; moon.rotation.z = 2.2;
+    const gem = mesh(new THREE.IcosahedronGeometry(0.11, 0), '#fff3bf', { emissive: '#ffd43b', emissiveIntensity: 1.3 }, false); gem.position.y = 1.36;
+    R_.add(pole, moon, gem);
   } else if (w === 'staff') {
     const pole = mesh(new THREE.CylinderGeometry(0.045, 0.055, 1.7, 6), '#7a4b2a'); pole.position.y = 0.25;
     const gem = mesh(new THREE.IcosahedronGeometry(0.17, 0), '#b197fc', { emissive: '#7048e8', emissiveIntensity: 0.8, roughness: 0.3 }); gem.position.y = 1.18;
@@ -631,7 +637,7 @@ function animate(av, a, dt) {
   } else if (a === ANIM.glide) { // 글라이더에 매달리기
     la = -3.0; ra = -3.0; laz = -0.25; raz = 0.25; ll = 0.5 + Math.sin(t * 3) * 0.1; rl = 0.35 - Math.sin(t * 3) * 0.1; brx = 0.25;
   } else if (a === ANIM.cast) { // 앞으로 팔을 뻗어 쏘기
-    k = Math.min(1, dt * 25); ra = -1.55; la = u.weapon === 'bow' ? -1.4 : 0.2; laz = u.weapon === 'bow' ? -0.5 : 0; bry = -0.1;
+    k = Math.min(1, dt * 25); ra = -1.55; la = u.weapon === 'bow' || u.weapon === 'starbow' ? -1.4 : 0.2; laz = u.weapon === 'bow' || u.weapon === 'starbow' ? -0.5 : 0; bry = -0.1;
   } else if (a === ANIM.guard) { // 방패 들기
     la = -1.4; laz = 0.7; ra = -0.4; ll = 0.25; rl = -0.25; by = -0.08;
   } else if (a === ANIM.dead) {
@@ -733,6 +739,21 @@ function makeMonster(kind) {
       const leg = monsterMesh(new THREE.BoxGeometry(0.6, 0.9, 0.7), '#343a40', mats); leg.position.set(x * 0.6, 0.45, 0);
       const rock = monsterMesh(new THREE.OctahedronGeometry(0.28, 0), '#ffd43b', mats, { emissive: '#fab005', emissiveIntensity: 1.1 }); rock.position.set(x * 1.3, 3.5, -0.4);
       body.add(arm, leg, rock);
+    }
+  } else if (kind === 'astral') { // 하늘섬 우두머리: 별빛 갑옷을 두른 큰 사슴 모양의 별 짐승
+    const glow = { emissive: '#5c7cfa', emissiveIntensity: 1.3 };
+    const b = monsterMesh(new THREE.BoxGeometry(1.7, 1.6, 3.4), '#2b2d6e', mats, glow); b.position.y = 2.6;
+    const chest = monsterMesh(new THREE.DodecahedronGeometry(1.15, 0), '#3b3f9e', mats, glow); chest.position.set(0, 2.9, 1.5);
+    const neck = monsterMesh(new THREE.BoxGeometry(0.8, 1.8, 0.8), '#2b2d6e', mats, glow); neck.position.set(0, 4.0, 2.1); neck.rotation.x = 0.4;
+    const head = monsterMesh(new THREE.BoxGeometry(0.9, 0.9, 1.5), '#3b3f9e', mats, glow); head.position.set(0, 4.9, 2.8);
+    const core = monsterMesh(new THREE.OctahedronGeometry(0.5, 0), '#fff3bf', mats, { emissive: '#ffd43b', emissiveIntensity: 1.6 }); core.position.set(0, 2.9, 2.55);
+    const tail = monsterMesh(new THREE.ConeGeometry(0.4, 2.4, 5), '#b197fc', mats, { emissive: '#9775fa', emissiveIntensity: 1.0 }); tail.rotation.x = -Math.PI / 2 - 0.4; tail.position.set(0, 3.2, -2.7);
+    body.add(b, chest, neck, head, core, tail, eye(-0.3, 5.1, 3.5, 1.8), eye(0.3, 5.1, 3.5, 1.8));
+    for (const x of [-1, 1]) {
+      for (const [dy, dz, rz] of [[0, 0, 0.5], [0.55, -0.25, 0.9], [0.35, 0.3, 0.15]]) { // 별빛 뿔
+        const horn = monsterMesh(new THREE.ConeGeometry(0.1, 1.3, 4), '#ffe066', mats, { emissive: '#fab005', emissiveIntensity: 1.2 }); horn.position.set(x * (0.45 + dy * 0.6), 5.9 + dy, 2.5 + dz); horn.rotation.z = -x * rz; body.add(horn);
+      }
+      for (const z of [1.25, -1.25]) { const leg = monsterMesh(new THREE.BoxGeometry(0.45, 1.9, 0.5), '#232559', mats); leg.position.set(x * 0.65, 0.95, z); const hoof = monsterMesh(new THREE.BoxGeometry(0.55, 0.3, 0.6), '#ffe066', mats, { emissive: '#fab005', emissiveIntensity: 0.9 }); hoof.position.set(x * 0.65, 0.15, z); body.add(leg, hoof); }
     }
   } else if (kind === 'dragon') { // 불꽃마루 보스: 분화구의 용
     const b = monsterMesh(new THREE.BoxGeometry(1.8, 1.6, 3.6), '#a61e1e', mats); b.position.y = 1.9;
@@ -981,8 +1002,8 @@ function telegraph(x, z, r, ms, r0, safe) {
 }
 function projectile(from, to, w, onHit) { // 화살·마법 구슬이 날아가기
   const col = WEAPONS[w].color;
-  const m = w === 'bow'
-    ? new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.7), new THREE.MeshBasicMaterial({ color: 0x8b5a2b }))
+  const m = w === 'bow' || w === 'starbow'
+    ? new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.7), new THREE.MeshBasicMaterial({ color: w === 'starbow' ? 0xa5d8ff : 0x8b5a2b }))
     : new THREE.Mesh(new THREE.IcosahedronGeometry(0.2, 1), new THREE.MeshBasicMaterial({ color: col }));
   m.position.copy(from); m.lookAt(to);
   const d = from.distanceTo(to);
@@ -1023,7 +1044,7 @@ function skillFx(av, w, k, tg) {
       const to = new THREE.Vector3(tx, islandH(tx, tz) + (sk.kind === 'blast' ? 0.3 : 0.9), tz);
       if (sk.kind === 'blast') {
         const high = from.clone(); high.y += 2;
-        projectile(high, to, w, () => burst(tx, tz, sk.radius, w === 'bow' ? 0xffe066 : 0xff922b, 0.6));
+        projectile(high, to, w, () => burst(tx, tz, sk.radius, w === 'bow' ? 0xffe066 : w === 'starbow' ? 0x74c0fc : w === 'moonstaff' ? 0xb197fc : 0xff922b, 0.6));
       } else if (sk.name === '번개') {
         const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 14, 5), new THREE.MeshBasicMaterial({ color: 0xfff3bf, transparent: true }));
         bolt.position.set(tx, to.y + 7, tz);
@@ -1182,6 +1203,7 @@ function writeSave(sv) {
   if (sv.name) store.set('arca.name', sv.name);
   if (sv.color) store.set('arca.color', sv.color);
   if (sv.hat !== undefined) store.set('arca.hat', String(sv.hat));
+  if (Array.isArray(sv.deco)) store.set('arca.deco', JSON.stringify(sv.deco));
 }
 function wipeSave() { for (const k of ['acc', 'lv', 'xp', 'inv', 'st', 'q', 'title', 'deco']) { try { localStorage.removeItem('arca.' + k); } catch (e) { /* 괜찮음 */ } } }
 function loadInv() { try { return JSON.parse(store.get('arca.inv') || 'null'); } catch (e) { return null; } }
@@ -1503,7 +1525,7 @@ function net(obj) { if (joined && ws.readyState === 1) ws.send(JSON.stringify(ob
     if (mode === 'login' && lvNow > 1 && !confirm(`로그인하면 이 기기에 있던 Lv${lvNow} 캐릭터는 사라지고, 계정에 저장된 캐릭터로 바뀌어요.\n(이 캐릭터를 지키려면 취소하고 '계정 만들기'를 눌러요)\n로그인할까요?`)) return;
     if (mode === 'signup' && !confirm(`지금 이 기기의 Lv${lvNow} 캐릭터를 '${id}' 계정에 저장해요.\n비밀번호를 잊으면 선생님께 말해야 하니 꼭 기억해 두세요.\n만들까요?`)) return;
     $('acctOk').disabled = true; $('acctMsg').textContent = '잠시만요…';
-    const save = { lv: lvNow, xp: Number(store.get('arca.xp')) || 0, inv: loadInv(), st: loadSt(), q: loadQ(), title: store.get('arca.title') || '', name: $('name').value.trim().slice(0, 12), color: profile.color, hat: profile.hat };
+    const save = { lv: lvNow, xp: Number(store.get('arca.xp')) || 0, inv: loadInv(), st: loadSt(), q: loadQ(), title: store.get('arca.title') || '', name: $('name').value.trim().slice(0, 12), color: profile.color, hat: profile.hat, deco: loadDeco() };
     api(mode === 'signup' ? { op: 'signup', id, pw, save } : { op: 'login', id, pw }).then((r) => {
       $('acctOk').disabled = false;
       if (!r.ok) { $('acctMsg').textContent = r.text || '잘 안 됐어요. 다시 해 주세요'; return; }
@@ -1894,7 +1916,7 @@ $('quest').querySelector('.x').onclick = () => { $('quest').hidden = true; };
 
 // ================= 기록 · 칭호 · 순위 · 결투 =================
 let myst = { kills: 0, boss: 0, wins: 0, loses: 0, quests: 0 }, myTitle = '', rankData = null, duelOp = 0, duelStart = 0, knownTitles = null;
-function myStats() { return { lv: me.lv, gold: me.inv.gold, chests: myst.chests || 0, trials: myst.trials || 0, fish: myst.fish || 0, kills: myst.kills, boss: myst.boss, wins: myst.wins, quests: myst.quests, maxUp: Math.max(0, ...Object.values(me.inv.up || {})) }; } // (칭호 계산용)
+function myStats() { return { lv: me.lv, gold: me.inv.gold, chests: myst.chests || 0, trials: myst.trials || 0, star: myst.star || 0, fish: myst.fish || 0, kills: myst.kills, boss: myst.boss, wins: myst.wins, quests: myst.quests, maxUp: Math.max(0, ...Object.values(me.inv.up || {})) }; } // (칭호 계산용)
 function earnedTitles() { const st = myStats(); return ARCA.TITLE_IDS.filter((id) => ARCA.TITLES[id].ok(st)); }
 function checkNewTitles() { // 새 칭호를 얻으면 알려 줌
   const now = earnedTitles();
@@ -1914,7 +1936,7 @@ function checkNewTitles() { // 새 칭호를 얻으면 알려 줌
 function renderRecord() {
   if (!$('record') || $('record').hidden) return;
   const box = $('recStats'); box.textContent = '';
-  for (const [label, v] of [['🗡️ 사냥', myst.kills], ['⚡ 골렘', myst.boss], ['⚔️ 결투', `${myst.wins}승 ${myst.loses}패`], ['📜 의뢰', myst.quests], ['🎣 낚시', myst.fish || 0], ['🛡️ 시련', myst.trials || 0], ['🧰 보물', myst.chests || 0]]) {
+  for (const [label, v] of [['🗡️ 사냥', myst.kills], ['⚡ 골렘', myst.boss], ['⚔️ 결투', `${myst.wins}승 ${myst.loses}패`], ['📜 의뢰', myst.quests], ['🎣 낚시', myst.fish || 0], ['🛡️ 시련', myst.trials || 0], ['🌌 별의 주인', myst.star || 0], ['🧰 보물', myst.chests || 0]]) {
     const d = el('div'); d.append(el('small', '', label), el('b', '', String(v))); box.appendChild(d);
   }
   const st = myStats(), tl = $('recTitles'); tl.textContent = '';
@@ -1960,7 +1982,7 @@ function fireworkFx(x, y, z, c) {
 let chest = null, chestAskAt = 0; // { id, x, z, mesh }
 function setChest(c) {
   if (chest) { scene.remove(chest.mesh); chest = null; }
-  if (!c) return;
+  if (!c || !ARCA.islandOf(c.x, c.z)) return; // 아직 안 열린 섬(하늘섬)의 상자는 보이지 않음
   const g = new THREE.Group();
   const box = mesh(new THREE.BoxGeometry(1.3, 0.8, 0.9), '#8b5a2b'); box.position.y = 0.4;
   const lid = mesh(new THREE.BoxGeometry(1.36, 0.3, 0.96), '#a0723a'); lid.position.y = 0.95;
@@ -2805,8 +2827,8 @@ function drawMinimap() { // 내가 있는 섬을 보여 줌
   for (const e of decos.values()) if (on(e.d.x, e.d.z)) mm.fillRect(X(e.d.x) - 1.5, Z(e.d.z) - 1.5, 3, 3);
   for (const mo of monsters.values()) {
     if (mo.dying || !mo.av.visible || !on(mo.av.position.x, mo.av.position.z)) continue;
-    mm.fillStyle = mo.kind === 'golem' ? '#9c36b5' : mo.kind === 'turtle' || mo.kind === 'giant' || mo.kind === 'queen' || mo.kind === 'dragon' || mo.kind === 'meteor' ? '#7a3b00' : '#e03131';
-    dot(mo.av.position.x, mo.av.position.z, mo.kind === 'golem' || mo.kind === 'warden' ? 6 : mo.kind === 'giant' || mo.kind === 'queen' || mo.kind === 'dragon' ? 5 : mo.kind === 'turtle' ? 3.5 : 2);
+    mm.fillStyle = mo.kind === 'golem' ? '#9c36b5' : mo.kind === 'turtle' || mo.kind === 'giant' || mo.kind === 'queen' || (mo.kind === 'dragon' || mo.kind === 'astral') || mo.kind === 'meteor' ? '#7a3b00' : '#e03131';
+    dot(mo.av.position.x, mo.av.position.z, mo.kind === 'golem' || mo.kind === 'warden' ? 6 : mo.kind === 'giant' || mo.kind === 'queen' || (mo.kind === 'dragon' || mo.kind === 'astral') ? 5 : mo.kind === 'turtle' ? 3.5 : 2);
   }
   for (const [id, o] of others) {
     if (!on(o.av.position.x, o.av.position.z)) continue;

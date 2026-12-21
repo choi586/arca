@@ -171,11 +171,13 @@ function cleanSave(raw) { // 계정에 담는 캐릭터 (브라우저가 보낸 
   raw = raw && typeof raw === 'object' ? raw : {};
   const lv = Math.max(1, Math.min(A.MAX_LV, Math.floor(num(raw.lv, 1))));
   return { lv, xp: Math.max(0, Math.min(A.needXp(lv) - 1, Math.floor(num(raw.xp)))), inv: A.cleanInv(raw.inv), st: A.cleanStats(raw.st), q: A.cleanQuests(raw.q),
-    title: A.TITLES[raw.title] ? raw.title : '', name: cleanText(raw.name, 12), color: COLORS.includes(raw.color) ? raw.color : '', hat: Math.max(0, Math.min(3, Math.floor(num(raw.hat)))) };
+    title: A.TITLES[raw.title] ? raw.title : '', name: cleanText(raw.name, 12), color: COLORS.includes(raw.color) ? raw.color : '', hat: Math.max(0, Math.min(3, Math.floor(num(raw.hat)))),
+    // 섬에 놓은 꾸미기 물건도 같이 담음 (다른 기기에서 들어와도 같은 자리에 다시 놓이게)
+    deco: (Array.isArray(raw.deco) ? raw.deco : []).filter((d) => d && A.DECOS[d.k]).slice(0, A.DECO_MAX).map((d) => ({ k: d.k, x: r2(num(d.x)), z: r2(num(d.z)), ry: r2(num(d.ry)), text: A.DECOS[d.k].text ? cleanText(d.text, A.DECO_TEXT) : '' })) };
 }
 function acctSnap(p) { // 접속 중인 캐릭터의 지금 상태를 계정에 옮겨 적음
   const a = p.acct && accts.get(p.acct); if (!a) return;
-  a.save = cleanSave({ lv: p.lv, xp: p.xp, inv: p.inv, st: p.st, q: p.q, title: p.title, name: p.name, color: p.color, hat: p.hat });
+  a.save = cleanSave({ lv: p.lv, xp: p.xp, inv: p.inv, st: p.st, q: p.q, title: p.title, name: p.name, color: p.color, hat: p.hat, deco: channels.has(p.ch) ? myDecos(p) : [] });
   a.dirty = true;
 }
 function saveAccts(all) { // 바뀐 계정만 저장. all 이면 접속 중인 사람부터 옮겨 적음
@@ -351,7 +353,7 @@ const r2 = (v) => Math.round(v * 100) / 100;
 const r1 = (v) => Math.round(v * 10) / 10;
 function sendStats(p) { send(p.ws, { t: 'stats', hp: Math.ceil(p.hp), maxHp: p.maxHp, lv: p.lv, xp: p.xp, need: A.needXp(p.lv), atk: p.atk }); }
 function titleName(p) { return p.title && A.TITLES[p.title] ? A.TITLES[p.title].name : ''; }
-function statsOf(p) { return { lv: p.lv, gold: p.inv.gold, kills: p.st.kills, boss: p.st.boss, wins: p.st.wins, quests: p.st.quests, fish: p.st.fish, chests: p.st.chests, trials: p.st.trials, maxUp: Math.max(0, ...Object.values(p.inv.up)) }; }
+function statsOf(p) { return { lv: p.lv, gold: p.inv.gold, kills: p.st.kills, boss: p.st.boss, wins: p.st.wins, quests: p.st.quests, fish: p.st.fish, chests: p.st.chests, trials: p.st.trials, star: p.st.star, maxUp: Math.max(0, ...Object.values(p.inv.up)) }; }
 function sendSt(p) { send(p.ws, { t: 'st', st: p.st, title: p.title }); }
 function perk(p) { const pet = A.PETS[p.inv.pet]; return (pet && pet.perk) || {}; } // 데리고 있는 펫의 능력
 function sendInv(p) {
@@ -410,7 +412,8 @@ function killMonster(ch, m) {
     const p = list.get(pid); if (!p) continue;
     giveXp(ch, p, Math.round(m.def.xp * bonus * (1 + (perk(p).xp || 0))));
     questEvent(p, 'kill', m.kind);
-    p.st.kills++; sendSt(p);
+    p.st.kills++; if (m.kind === 'astral') p.st.star++;
+    sendSt(p);
     const gold = Math.round((loot.gold[0] + Math.floor(Math.random() * (loot.gold[1] - loot.gold[0] + 1))) * bonus * (1 + (perk(p).gold || 0)));
     p.inv.gold = Math.min(999999, p.inv.gold + gold);
     const got = [];
@@ -526,7 +529,9 @@ function playerAttack(ch, p, k, ry) {
 let nextChestId = 1;
 function spawnChest(ch) {
   const c = channels.get(ch);
-  const I = A.ISLANDS[Math.random() < 0.55 ? 0 : Math.random() < 0.6 ? 1 : 2];
+  // 하늘섬에 갈 수 있는 사람(Lv45 이상)이 있을 때만 가끔 하늘섬에도 나타남
+  const starOk = [...c.players.values()].some((q) => q.lv >= A.ISLANDS[4].minLv);
+  const I = A.ISLANDS[starOk && Math.random() < 0.15 ? 4 : Math.random() < 0.55 ? 0 : Math.random() < 0.6 ? 1 : 2];
   for (let i = 0; i < 60; i++) {
     const a = Math.random() * Math.PI * 2, r = (I.id ? 5 : A.SAFE_R + 4) + Math.random() * (I.R - (I.id ? 11 : A.SAFE_R + 10));
     const x = I.x + Math.cos(a) * r, z = I.z + Math.sin(a) * r;
@@ -541,14 +546,15 @@ function openChest(p) {
   const c = channels.get(p.ch), ch = c.chest;
   if (!ch || p.dead || Math.hypot(p.x - ch.x, p.z - ch.z) > A.CHEST.reach + 1) return;
   c.chest = null; c.nextChest = Date.now() + A.CHEST.everyMs;
-  const mult = [1, 1.6, 2.6][ch.isl], inv = p.inv;
+  const star = ch.isl === 4, mult = star ? 6 : [1, 1.6, 2.6][ch.isl], inv = p.inv;
   const gold = Math.round((100 + Math.random() * 150) * mult);
   inv.gold = Math.min(999999, inv.gold + gold);
   const got = [];
   const give = (id, n) => { const added = addItem(inv, id, n); if (added) got.push(`${A.ITEMS[id].icon} ${A.ITEMS[id].name}${A.ITEMS[id].type === 'acc' ? '' : ' ×' + added}`); };
   give('firework', 2);
   const r = Math.random();
-  if (r < 0.25) { const shop = A.ACC_IDS.filter((id) => A.ACCS[id].buy); give(shop[Math.floor(Math.random() * shop.length)], 1); }
+  if (star) { give('stardust', 3); if (r < 0.4) give('moonshard', 2); else if (r < 0.6) give('meteorcore', 1); else if (r < 0.65) give('starheart', 1); } // 하늘섬 상자: 하늘섬 재료, 드물게 별의 심장
+  else if (r < 0.25) { const shop = A.ACC_IDS.filter((id) => A.ACCS[id].buy && !A.ACCS[id].lux); give(shop[Math.floor(Math.random() * shop.length)], 1); }
   else if (r < 0.6) give('bigpotion', 2);
   else if (r < 0.8) give(ch.isl === 2 ? 'heart' : 'shard', 1);
   else give('windstone', 1);
@@ -1025,11 +1031,11 @@ function updateMonsters(ch, dt) {
     if (tgt) {
       const d = Math.hypot(tgt.x - m.x, tgt.z - m.z);
       if (d > def.reach) {
-        if (def.boss && now >= m.nextAtk) startAttack(ch, m, 2); // 멀리 있어도 발밑에 번개를 떨어뜨림
+        if ((def.boss || def.pat3) && now >= m.nextAtk) startAttack(ch, m, 2); // 멀리 있어도 발밑에 번개를 떨어뜨림
         else { m.st = 1; stepToward(m, tgt.x, tgt.z, def.speed * (now < m.slowUntil ? 0.45 : 1), dt); }
       } else {
         m.st = 0; m.ry = Math.atan2(tgt.x - m.x, tgt.z - m.z);
-        if (now >= m.nextAtk) startAttack(ch, m, def.boss ? (m.pat = (m.pat + 1) % 3) : def.elite ? (m.pat = (m.pat + 1) % 2) : 0);
+        if (now >= m.nextAtk) startAttack(ch, m, def.boss || def.pat3 ? (m.pat = (m.pat + 1) % 3) : def.elite ? (m.pat = (m.pat + 1) % 2) : 0);
       }
     } else { // 집 근처를 어슬렁어슬렁
       if (now >= m.nextWander) { m.wanderX = m.hx + (Math.random() - 0.5) * 8; m.wanderZ = m.hz + (Math.random() - 0.5) * 8; m.nextWander = now + 3000 + Math.random() * 4000; }
@@ -1434,7 +1440,8 @@ wss.on('connection', (ws) => {
       c.players.set(me.id, me);
       seenJoin(me);
       // 전에 놓아 둔 꾸미기 물건을 다시 놓음 (브라우저에 저장된 목록)
-      if (Array.isArray(m.deco)) for (const raw of m.deco.slice(0, A.DECO_MAX)) {
+      const decoList = joinAcct && Array.isArray(sv.deco) ? sv.deco : m.deco; // 계정에 담긴 것이 있으면 그것을, 없으면(예전에 만든 계정) 브라우저 것을 씀
+      if (Array.isArray(decoList)) for (const raw of decoList.slice(0, A.DECO_MAX)) {
         const d = raw && cleanDeco(me, raw, num(raw.x, 999), num(raw.z, 999), raw.ry);
         if (d) { c.decos.set(d.id, d); broadcast(ch, { t: 'decoadd', d }, me.id); }
       }

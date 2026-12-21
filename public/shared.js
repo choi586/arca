@@ -190,8 +190,9 @@ MONSTERS.starbun = { name: '별똥 토끼', lv: 48, hp: 5200, atk: 195, speed: 5
 MONSTERS.shade = { name: '달그림자', lv: 52, hp: 7200, atk: 255, speed: 4.0, xp: 2800, aggro: 9, reach: 2.8, hitR: 3.0, hitAt: 1.2, windup: 700, cd: 1800, size: 1.3, respawn: 32000, minLv: 45 };
 MONSTERS.meteor = { name: '유성 골렘', lv: 56, hp: 13000, atk: 300, speed: 2.2, xp: 5200, aggro: 11, reach: 3.6, hitR: 4.2, hitAt: 0.0, windup: 1300, cd: 2800, size: 2.0, respawn: 50000, elite: true, ringR: 7, minLv: 45 };
 // 새 종류는 반드시 맨 뒤에 붙임 (번호가 바뀌면 새로고침 안 한 화면에서 몬스터가 뒤바뀜)
+MONSTERS.astral = { name: '별무리의 주인', lv: 60, hp: 30000, atk: 330, speed: 2.6, xp: 9000, aggro: 11, reach: 4.6, hitR: 5.2, hitAt: 2.6, windup: 1300, cd: 2500, size: 2.8, respawn: 240000, elite: true, pat3: true, ringR: 9, minLv: 45 }; // 하늘섬 한가운데 언덕의 우두머리. pat3: 멀리 있는 사람 발밑에도 별을 떨어뜨림
 MONSTERS.warden = { name: '시련의 수호자', lv: 60, hp: 10000, atk: 0, speed: 3.2, xp: 0, aggro: 60, reach: 4, hitR: 4.5, hitAt: 0, windup: 1000, cd: 2000, size: 2.6, respawn: 1e13, trial: true }; // 체력은 도전하는 파티에 맞춰 정해지고, 공격은 맞는 사람 체력의 몇 % 로 들어감
-const MONSTER_KINDS = ['slime', 'shroom', 'turtle', 'golem', 'toad', 'wisp', 'yeti', 'wolf', 'giant', 'bee', 'scarecrow', 'bat', 'treant', 'penguin', 'icewisp', 'queen', 'lizard', 'magma', 'firebird', 'dragon', 'cinder', 'drake', 'starbun', 'shade', 'meteor', 'warden'];
+const MONSTER_KINDS = ['slime', 'shroom', 'turtle', 'golem', 'toad', 'wisp', 'yeti', 'wolf', 'giant', 'bee', 'scarecrow', 'bat', 'treant', 'penguin', 'icewisp', 'queen', 'lizard', 'magma', 'firebird', 'dragon', 'cinder', 'drake', 'starbun', 'shade', 'meteor', 'warden', 'astral'];
 const BOSS = { x: -30, z: -26 };
 const PARTY_MAX = 8, PARTY_SHARE_RANGE = 30;
 
@@ -264,9 +265,10 @@ function monsterHomes(obstacles) {
   placeMore('drake', 2, 3, 13.5, 18.5, lane);
   // 별무리 하늘섬: 북쪽 끝(내리는 곳)은 비워 둠
   const S = ISLANDS[4], land = (x, z) => !(Math.abs(x - S.x) < 10 && z < S.z - 20);
-  placeMore('starbun', 8, 4, 8, S.R - 6, land);
-  placeMore('shade', 5, 4, 6, S.R - 8, land);
-  placeMore('meteor', 2, 4, 4, 16, (x, z) => z > S.z - 4);
+  placeMore('starbun', 8, 4, 14, S.R - 6, land); // 가운데 언덕(우두머리 자리) 둘레 14걸음은 비워 둠
+  placeMore('shade', 5, 4, 14, S.R - 8, land);
+  placeMore('meteor', 2, 4, 15, 22, (x, z) => z > S.z - 4); // 가운데 언덕은 우두머리 자리라 조금 떨어뜨림
+  homes.push({ kind: 'astral', x: S.x, z: S.z, isl: 4 });
   return homes;
 }
 
@@ -350,6 +352,20 @@ WEAPONS.wardenblade = { name: '수호자의 심판검', icon: '⚜️', price: 0
     { name: '둘레 폭발', icon: '💥', kind: 'around', cd: 6500, mult: 2.6, range: 5, slow: 2500 },
     { name: '심판', icon: '🌟', kind: 'blast', cd: 12000, mult: 4.2, range: 9, radius: 5 },
   ] };
+WEAPONS.starbow = { name: '별빛 활', icon: '🌠', price: 0, color: 0x74c0fc, desc: '가장 멀리, 가장 아프게 쏘는 활', craft: { gold: 8000, mats: { stardust: 40, moonshard: 20, starheart: 2 } },
+  skills: [
+    { name: '별빛 화살', icon: '🌠', kind: 'shot', cd: 600, mult: 1.25, range: 16 },
+    { name: '다섯 갈래 별', icon: '✨', kind: 'multi', cd: 3800, mult: 1.5, range: 14, n: 5 },
+    { name: '물러나며 쏘기', icon: '↩️', kind: 'shot', cd: 6000, mult: 2.8, range: 16, move: 'back' },
+    { name: '별비', icon: '☄️', kind: 'blast', cd: 10000, mult: 2.6, range: 16, radius: 5 },
+  ] };
+WEAPONS.moonstaff = { name: '달의 지팡이', icon: '🌙', price: 0, color: 0xd0bfff, desc: '넓게 터뜨리고 적을 오래 묶어 두는 지팡이', craft: { gold: 8000, mats: { moonshard: 40, meteorcore: 10, starheart: 2 } },
+  skills: [
+    { name: '달빛 구슬', icon: '🔮', kind: 'shot', cd: 700, mult: 1.4, range: 13 },
+    { name: '달 폭발', icon: '💥', kind: 'blast', cd: 4500, mult: 2.6, range: 13, radius: 3.6 },
+    { name: '서늘한 고리', icon: '❄️', kind: 'around', cd: 7000, mult: 1.8, range: 5, slow: 3500 },
+    { name: '초승달 낙하', icon: '🌙', kind: 'shot', cd: 11000, mult: 4.6, range: 16 },
+  ] };
 WEAPONS.greatsword = { name: '용염 대검', icon: '⚔️', price: 0, color: 0xff6b35, desc: '느리지만 한 방이 가장 센 무기', craft: { gold: 6000, mats: { magmastone: 30, phoenixfeather: 20, dragonheart: 3 } },
   skills: [
     { name: '크게 베기', icon: '⚔️', kind: 'arc', cd: 1100, mult: 2.5, range: 3.8, arc: 1.6 },
@@ -387,6 +403,7 @@ const ITEMS = {
   stardust: { name: '별가루', icon: '⭐', type: 'mat', sell: 520, desc: '별똥 토끼가 뛸 때마다 떨어지는 가루' },
   moonshard: { name: '달 조각', icon: '🌙', type: 'mat', sell: 680, desc: '달그림자가 사라지며 남긴 차가운 조각' },
   meteorcore: { name: '유성 핵', icon: '☄️', type: 'mat', sell: 1100, desc: '유성 골렘 가슴에서 빛나던 돌. 아주 비싸요' },
+  starheart: { name: '별의 심장', icon: '💠', type: 'mat', sell: 2500, desc: '별무리의 주인이 남긴 심장. 하늘섬 무기를 만드는 데 써요' },
   dragonheart: { name: '용의 심장', icon: '❤️‍🔥', type: 'mat', sell: 1500, desc: '분화구의 용이 남긴 심장. 엄청나게 비싸요' },
   honey: { name: '달콤한 꿀', icon: '🍯', type: 'mat', sell: 6, desc: '붕붕 꿀벌이 떨어뜨려요' },
   straw: { name: '바삭한 밀짚', icon: '🌾', type: 'mat', sell: 14, desc: '심술 허수아비의 속' },
@@ -467,6 +484,7 @@ const LOOT = {
   shade: { gold: [480, 600], drops: [['moonshard', 0.45], ['bigpotion', 0.2]] },
   meteor: { gold: [900, 1200], drops: [['meteorcore', 0.6], ['bigpotion', 0.5]] },
   dragon: { gold: [600, 900], drops: [['dragonheart', 1], ['bigpotion', 1]] },
+  astral: { gold: [1500, 2200], drops: [['starheart', 1], ['bigpotion', 1]] },
   bee: { gold: [3, 6], drops: [['honey', 0.6], ['potion', 0.08]] },
   scarecrow: { gold: [10, 18], drops: [['straw', 0.6], ['potion', 0.15]] },
   bat: { gold: [16, 26], drops: [['batwing', 0.55], ['potion', 0.15]] },
@@ -664,6 +682,8 @@ const TITLES = {
   champion: { name: '광장의 챔피언', how: '결투 10번 승리', ok: (s) => s.wins >= 10 },
   legend: { name: '전설의 대장장이', how: '무기 하나를 +10까지 강화', ok: (s) => s.maxUp >= 10 },
   treasure: { name: '보물 사냥꾼', how: '보물 상자 10개 열기', ok: (s) => s.chests >= 10 },
+  star: { name: '별을 꺾은 자', how: '별무리의 주인 처치에 참여', ok: (s) => s.star >= 1 },
+  star10: { name: '밤하늘의 지배자', how: '별무리의 주인 10번 처치', ok: (s) => s.star >= 10 },
   trial: { name: '시련을 넘은 자', how: '파티 시련 1번 성공', ok: (s) => s.trials >= 1 },
   warden: { name: '수호자의 맞수', how: '파티 시련 10번 성공', ok: (s) => s.trials >= 10 },
   angler: { name: '구름 강태공', how: '낚시 30번 성공', ok: (s) => s.fish >= 30 },
@@ -675,7 +695,7 @@ const TITLE_IDS = Object.keys(TITLES);
 function cleanStats(raw) {
   const n = (v) => Math.max(0, Math.min(9999999, Math.floor(Number(v) || 0)));
   raw = raw && typeof raw === 'object' ? raw : {};
-  return { kills: n(raw.kills), boss: n(raw.boss), wins: n(raw.wins), loses: n(raw.loses), quests: n(raw.quests), fish: n(raw.fish), chests: n(raw.chests), trials: n(raw.trials) };
+  return { kills: n(raw.kills), boss: n(raw.boss), wins: n(raw.wins), loses: n(raw.loses), quests: n(raw.quests), fish: n(raw.fish), chests: n(raw.chests), trials: n(raw.trials), star: n(raw.star) };
 }
 // ---------- 결투 ----------
 const DUEL = { countdown: 3000, maxMs: 90000, range: 12, leave: 45, dmg: 0.5, loserHp: 0.3 };
@@ -686,7 +706,7 @@ const XP_HARD_LV = 20, XP_HARD_STEP = 0.08;
 const needXp = (lv) => Math.round((10 * lv * lv + 10) * (lv >= XP_HARD_LV ? 1 + (lv - XP_HARD_LV + 1) * XP_HARD_STEP : 1));
 const statsFor = (lv) => ({ maxHp: 80 + (lv - 1) * 15, atk: 10 + (lv - 1) * 3 });
 
-const VERSION = 38; // 화면과 서버의 버전이 다르면 '새로고침' 안내를 띄움. 배포할 때마다 올림
+const VERSION = 40; // 화면과 서버의 버전이 다르면 '새로고침' 안내를 띄움. 배포할 때마다 올림
 const api = { UP_PITY, upChance, unlocked, VERSION, SLOTS, ACCS, ACC_IDS, CHEST, GACHA, RARITY, SAFE_R, inSafe, FISH, FISH_DAY, FISH_NIGHT, canFish, FOOD_BUFF, COOK_RANGE, PETS, PET_IDS, TITLES, TITLE_IDS, cleanStats, DUEL, ELDER, TALK_RANGE, ALTAR_RANGE, BRIDGE, world, onBridge, MAX_UP, UP_BONUS, UPGRADES, QUESTS, QUEST_IDS, QUEST_ACTIVE_MAX, cleanQuests, ISLANDS, UPDRAFTS, UPDRAFT_TOP, islandOf, DAY_MS, isNightPhase, NIGHT_ATK, NIGHT_REWARD, DECOS, DECO_MAX, DECO_TEXT, decoAllowed, R, SPAWN, MERCHANT, SHOP_RANGE, rng, smooth, islandH, groundAt, buildLayout, MONSTERS, MONSTER_KINDS, BOSS, TRIAL, PARTY_MAX, PARTY_SHARE_RANGE, monsterHomes,
   UNLOCK, KEYS, WEAPONS, WEAPON_IDS, ITEMS, ITEM_IDS, SHOP_ITEMS, MAX_STACK, BAG_SLOTS, BAG_STEP, BAG_UP, bagMax, LOOT, cleanInv, MAX_LV, needXp, statsFor };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ARCA = api;
